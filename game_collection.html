@@ -1311,7 +1311,14 @@
         border-radius: 14px;
       }
     }
-  </style>
+  .recent-actions {display:flex;flex-wrap:wrap;gap:10px}
+    .recent-actions > * {display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;min-height:40px;border-radius:10px;border:1px solid #72dcff88;background:#0a203b;color:#c4f6ff;font-family:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+    .recent-actions a {background:#99edff;color:#07203b}
+    .recent-actions > :hover {filter:brightness(1.18)}
+    .recent-actions > :focus-visible {outline:3px solid white;outline-offset:3px}
+    .recent-card.expanded .game-details-panel {max-height:none;overflow-wrap:anywhere}
+    .recent-card .game-card-left {min-width:0}
+    </style>
   <!-- Google Analytics -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VLHHRWB8MH"></script>
   <script>
@@ -1530,7 +1537,8 @@
           '영어이름': val(6),
           '디테일1': val(9),
           '디테일2': val(10),
-          '디테일3': val(11)
+          '디테일3': val(11),
+          reportUrl: num(12) === 1 ? val(13) : ''
         };
       }).filter(g => g['게임 이름']);
 
@@ -1604,6 +1612,54 @@
       renderGenreGrid();
     }
 
+    function addRecentActions(card, game, index) {
+      const details = [game['디테일1'], game['디테일2'], game['디테일3']].filter(Boolean);
+      const actions = document.createElement('div');
+      actions.className = 'recent-actions';
+      if (details.length) {
+        card.classList.add('has-details');
+        const panel = document.createElement('div');
+        panel.id = 'recent-details-' + index;
+        panel.className = 'game-details-panel';
+        panel.hidden = true;
+        panel.innerHTML = '<ul class="game-detail-list">' + details.map(item =>
+          '<li class="game-detail-item">' + escapeHTML(item) + '</li>').join('') + '</ul>';
+        card.appendChild(panel);
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-controls', panel.id);
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.textContent = '세부 정보 ▾';
+        actions.appendChild(toggle);
+        card.addEventListener('click', event => {
+          if (event.target.closest('a, .game-details-panel')) return;
+          const expanded = card.classList.toggle('expanded');
+          panel.hidden = !expanded;
+          toggle.setAttribute('aria-expanded', String(expanded));
+          toggle.textContent = expanded ? '접기 ▴' : '세부 정보 ▾';
+        });
+      }
+      if (game.reportUrl) {
+        try {
+          const url = new URL(game.reportUrl, document.baseURI);
+          if (['https:', 'http:'].includes(url.protocol)) {
+            if (url.origin === location.origin && url.searchParams.get('pf_link') === 'check'
+                && new URL(location.href).searchParams.get('pf_link') !== 'check') {
+              url.searchParams.delete('pf_link');
+            }
+            const link = document.createElement('a');
+            link.href = url.href;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = '리포트 바로가기 ↗';
+            link.setAttribute('aria-label', game['게임 이름'] + ' 리포트 바로가기 (새 탭)');
+            actions.appendChild(link);
+          }
+        } catch { /* Ignore malformed report URLs without hiding the game. */ }
+      }
+      if (actions.childElementCount) card.querySelector('.game-card-left').appendChild(actions);
+    }
+
     function renderRecentGames() {
       const recentSection = document.getElementById('recentSection');
       const recentGamesList = document.getElementById('recentGamesList');
@@ -1617,7 +1673,7 @@
 
       const maxHours = Math.max(...recentGames.map(game => Number(game['시간']) || 0), 1);
 
-      recentGames.forEach(game => {
+      recentGames.forEach((game, index) => {
           const card = document.createElement('div');
           card.className = 'game-card recent-card';
 
@@ -1645,6 +1701,7 @@
             </div>
           `;
 
+          addRecentActions(card, game, index);
           recentGamesList.appendChild(card);
         });
 
