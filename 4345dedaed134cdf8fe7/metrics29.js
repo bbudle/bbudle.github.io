@@ -23,10 +23,19 @@
   const internal = referrer?.href.startsWith(portfolioRoot.href);
   const gamejob = /(^|\.)gamejob\.co\.kr$/i.test(referrer?.hostname || '');
   const readParam = (name) => page.searchParams.get(name)?.trim().toLowerCase() || '';
+  const variants = { submission: 'maple', check: 'birch', gamejob: 'pine', other: 'ash' };
+  const variant = Object.keys(variants).find(key => variants[key] === readParam('v'));
+  // Preserve campaign attribution on entry without putting tracking labels in shared URLs.
+  if (!internal && !['utm_source','utm_medium','utm_campaign'].some(readParam) &&
+      (variant === 'submission' || variant === 'check')) {
+    page.searchParams.set('utm_source', variant === 'check' ? 'self' : 'application');
+    page.searchParams.set('utm_medium', 'portfolio');
+    page.searchParams.set('utm_campaign', variant);
+  }
   const source = readParam('utm_source');
   const medium = readParam('utm_medium');
   const campaign = readParam('utm_campaign');
-  const carried = readParam('pf_link');
+  const carried = variant || readParam('pf_link');
 
   function classifyLink() {
     if (campaign === 'check' || (source === 'self' && medium === 'portfolio')) return 'check';
@@ -48,7 +57,8 @@
     for (const link of document.querySelectorAll('a[href^="index.html"], a[href^="project.html"], a[href^="reviews.html"]')) {
       const target = new URL(link.href);
       if (!target.href.startsWith(portfolioRoot.href) || target.searchParams.has('utm_source')) continue;
-      target.searchParams.set('pf_link', route);
+      target.searchParams.delete('pf_link');
+      target.searchParams.set('v', variants[route]);
       link.href = target.href;
     }
   }
